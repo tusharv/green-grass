@@ -1,3 +1,12 @@
+# [](https://github.com/tusharv/green-grass/compare/v0.11.0...v) (2026-12-09)
+
+
+### Features
+
+* support for intern and early career jobs ([43c2fc4](https://github.com/tusharv/green-grass/commit/43c2fc4e2bc119e110964c06395161728e511a60))
+
+
+
 # [](https://github.com/tusharv/green-grass/compare/v0.10.0...v) (2026-12-09)
 
 
