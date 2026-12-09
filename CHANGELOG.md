@@ -1,3 +1,12 @@
+# [](https://github.com/tusharv/green-grass/compare/v0.10.0...v) (2026-12-09)
+
+
+### Features
+
+* ollama balance on dashboard ([e5ec334](https://github.com/tusharv/green-grass/commit/e5ec33414a697403b4fa6fd0786302bea286d610))
+
+
+
 # [](https://github.com/tusharv/green-grass/compare/v0.9.0...v) (2026-11-01)
 
 
