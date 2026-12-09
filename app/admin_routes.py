@@ -8,6 +8,7 @@ from app.auth import require_admin, require_csrf, user_payload
 from app.config import MAX_CV_CHARS, MAX_JOB_CHARS
 from app.models import Application, CV, User
 from app.schemas import CvDocument, FitResult, GapReport, Profile
+from app.services.llm import BalanceError, cached_ollama_balance
 
 
 class AdminCvPatch(BaseModel):
@@ -26,6 +27,23 @@ class AdminApplicationPatch(BaseModel):
 
 
 def register_admin_routes(app, get_db) -> None:
+    @app.get("/api/admin/ollama-balance")
+    def ollama_balance(request: Request, db: Session = Depends(get_db)):
+        require_admin(request, db)
+        settings = request.app.state.settings
+        if not settings.ollama_api_key:
+            raise HTTPException(
+                status_code=503,
+                detail="Add OLLAMA_API_KEY before checking Ollama credits.",
+            )
+        try:
+            return cached_ollama_balance(
+                api_key=settings.ollama_api_key,
+                host=settings.ollama_host,
+            )
+        except BalanceError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+
     @app.get("/api/admin/users")
     def list_users(request: Request, db: Session = Depends(get_db)):
         require_admin(request, db)

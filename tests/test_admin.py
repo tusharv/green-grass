@@ -1,4 +1,5 @@
 import io
+from unittest.mock import patch
 
 from docx import Document
 from fastapi.testclient import TestClient
@@ -78,6 +79,33 @@ def test_non_admin_cannot_list_users(tmp_path):
     client = TestClient(_app(tmp_path, "nope.db", frozenset()))
     _register(client, "ada@example.com")
     assert client.get("/api/admin/users").status_code == 403
+
+
+def test_non_admin_cannot_read_ollama_balance(tmp_path):
+    client = TestClient(_app(tmp_path, "balance-nope.db", frozenset({"admin@example.com"})))
+    _register(client, "ada@example.com")
+    assert client.get("/api/admin/ollama-balance").status_code == 403
+
+
+@patch(
+    "app.admin_routes.cached_ollama_balance",
+    return_value={
+        "plan": "credits",
+        "included_balance_usd": 72.5,
+        "included_allowance_usd": 100,
+        "included_period_until": "2026-02-01T00:00:00Z",
+        "purchased_balance_usd": 25,
+        "total_balance_usd": 97.5,
+        "low": False,
+    },
+)
+def test_admin_can_read_ollama_balance(_mock, tmp_path):
+    client = TestClient(_app(tmp_path, "balance.db", frozenset({"admin@example.com"})))
+    _register(client, "admin@example.com")
+    response = client.get("/api/admin/ollama-balance")
+    assert response.status_code == 200, response.text
+    assert response.json()["total_balance_usd"] == 97.5
+    assert response.json()["low"] is False
 
 
 def test_admin_emails_promotes_on_login_and_session_includes_flag(tmp_path):

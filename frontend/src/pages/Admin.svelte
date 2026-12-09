@@ -21,8 +21,14 @@
   let appSuitable = $state(false);
   let appBoardText = $state('');
   let appResultText = $state('');
+  let ollamaBalance = $state(null);
+  let ollamaBalanceError = $state('');
+  let ollamaBalanceLoading = $state(true);
 
-  onMount(loadUsers);
+  onMount(() => {
+    loadUsers();
+    loadOllamaBalance();
+  });
 
   async function loadUsers() {
     error = '';
@@ -34,6 +40,37 @@
     } finally {
       loading = false;
     }
+  }
+
+  async function loadOllamaBalance() {
+    ollamaBalanceError = '';
+    ollamaBalanceLoading = true;
+    try {
+      ollamaBalance = await api('/api/admin/ollama-balance');
+    } catch (err) {
+      ollamaBalance = null;
+      ollamaBalanceError = err.message;
+    } finally {
+      ollamaBalanceLoading = false;
+    }
+  }
+
+  function formatUsd(value) {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 2,
+    }).format(Number(value) || 0);
+  }
+
+  function formatReset(value) {
+    if (!value) return '';
+    return new Date(value).toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
   }
 
   async function openUser(id) {
@@ -185,6 +222,63 @@
     </div>
     <a class="button secondary" href="/">Back to desk</a>
   </header>
+
+  <section class="ollama-credits" aria-labelledby="ollama-credits-title">
+    <div class="section-head ollama-credits-head">
+      <h2 id="ollama-credits-title">Ollama credits</h2>
+      <button type="button" class="button secondary" disabled={ollamaBalanceLoading} onclick={loadOllamaBalance}>
+        {ollamaBalanceLoading ? 'Refreshing…' : 'Refresh'}
+      </button>
+    </div>
+    {#if ollamaBalanceLoading && !ollamaBalance}
+      <p class="hint" role="status">Loading Ollama balance…</p>
+    {:else if ollamaBalanceError}
+      <p class="alert" role="alert">{ollamaBalanceError}</p>
+    {:else if ollamaBalance}
+      {#if ollamaBalance.low}
+        <p class="alert" role="status">
+          Credits are running low. Add more on
+          <a href="https://ollama.com/" target="_blank" rel="noopener noreferrer">ollama.com</a>
+          and update <code>OLLAMA_API_KEY</code> if you rotate keys.
+        </p>
+      {/if}
+      <dl class="desk-stats">
+        {#if ollamaBalance.plan === 'credits'}
+          <div>
+            <dt>Included this period</dt>
+            <dd>{formatUsd(ollamaBalance.included_balance_usd)} / {formatUsd(ollamaBalance.included_allowance_usd)}</dd>
+          </div>
+          <div>
+            <dt>Purchased</dt>
+            <dd>{formatUsd(ollamaBalance.purchased_balance_usd)}</dd>
+          </div>
+          <div>
+            <dt>Total remaining</dt>
+            <dd class:stat-warn={ollamaBalance.low}>{formatUsd(ollamaBalance.total_balance_usd)}</dd>
+          </div>
+          {#if ollamaBalance.included_period_until}
+            <div>
+              <dt>Period resets</dt>
+              <dd>{formatReset(ollamaBalance.included_period_until)}</dd>
+            </div>
+          {/if}
+        {:else}
+          <div>
+            <dt>Session quota</dt>
+            <dd class:stat-warn={ollamaBalance.session_remaining_percent < 25}>{ollamaBalance.session_remaining_percent}% left</dd>
+          </div>
+          <div>
+            <dt>Weekly quota</dt>
+            <dd class:stat-warn={ollamaBalance.weekly_remaining_percent < 25}>{ollamaBalance.weekly_remaining_percent}% left</dd>
+          </div>
+          <div>
+            <dt>Purchased</dt>
+            <dd>{formatUsd(ollamaBalance.purchased_balance_usd)}</dd>
+          </div>
+        {/if}
+      </dl>
+    {/if}
+  </section>
 
   {#if error}<p class="alert" role="alert">{error}</p>{/if}
 
@@ -438,5 +532,17 @@
     flex-direction: row;
     align-items: center;
     gap: 0.5rem;
+  }
+
+  .ollama-credits {
+    margin-bottom: 1.5rem;
+  }
+
+  .ollama-credits-head {
+    align-items: center;
+  }
+
+  .stat-warn {
+    color: #9a3412;
   }
 </style>

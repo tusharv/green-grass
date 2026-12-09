@@ -1,5 +1,7 @@
 import json
 import re
+import time
+from threading import RLock
 from typing import Protocol
 
 import httpx
@@ -57,6 +59,109 @@ class OllamaCloudClient:
         if not str(content).strip():
             raise ModelError("The model returned an empty reply.")
         return str(content)
+
+
+class BalanceError(Exception):
+    pass
+
+
+_LOW_BALANCE_USD = 10.0
+_LOW_INCLUDED_RATIO = 0.2
+_LOW_LEGACY_PERCENT = 25.0
+_BALANCE_CACHE_TTL = 60.0
+_balance_cache: tuple[float, dict] | None = None
+_balance_cache_key = ""
+_balance_lock = RLock()
+
+
+def parse_ollama_balance(payload: dict) -> dict:
+    included = payload.get("included") or {}
+    purchased = payload.get("purchased") or {}
+    purchased_usd = float(purchased.get("balance_usd") or 0)
+
+    if "balance_usd" in included:
+        balance_usd = float(included.get("balance_usd") or 0)
+        allowance_usd = float(included.get("allowance_usd") or 0)
+        period = included.get("period") or {}
+        total = balance_usd + purchased_usd
+        ratio = (balance_usd / allowance_usd) if allowance_usd > 0 else None
+        low = total < _LOW_BALANCE_USD or (
+            ratio is not None and allowance_usd > 0 and ratio < _LOW_INCLUDED_RATIO
+        )
+        return {
+            "plan": "credits",
+            "included_balance_usd": balance_usd,
+            "included_allowance_usd": allowance_usd,
+            "included_period_until": period.get("until"),
+            "purchased_balance_usd": purchased_usd,
+            "total_balance_usd": total,
+            "low": low,
+        }
+
+    session = included.get("session") or {}
+    weekly = included.get("weekly") or {}
+    session_pct = float(session.get("remaining_percent") or 0)
+    weekly_pct = float(weekly.get("remaining_percent") or 0)
+    low = session_pct < _LOW_LEGACY_PERCENT or weekly_pct < _LOW_LEGACY_PERCENT
+    return {
+        "plan": "legacy",
+        "session_remaining_percent": session_pct,
+        "session_resets_at": session.get("resets_at"),
+        "weekly_remaining_percent": weekly_pct,
+        "weekly_resets_at": weekly.get("resets_at"),
+        "purchased_balance_usd": purchased_usd,
+        "total_balance_usd": purchased_usd,
+        "low": low,
+    }
+
+
+def fetch_ollama_balance(
+    *,
+    api_key: str,
+    host: str = "https://ollama.com",
+    client: httpx.Client | None = None,
+) -> dict:
+    if not api_key:
+        raise BalanceError("No API key is configured.")
+    base = host.rstrip("/")
+    owns_client = client is None
+    if owns_client:
+        client = httpx.Client(timeout=15.0)
+    try:
+        response = client.get(
+            f"{base}/api/balance",
+            headers={"Authorization": f"Bearer {api_key}"},
+        )
+        if response.status_code == 401:
+            raise BalanceError("The Ollama API key was rejected.")
+        if response.status_code == 429:
+            raise BalanceError("Ollama balance is rate-limited. Try again in a minute.")
+        if response.status_code >= 400:
+            raise BalanceError("Ollama could not report balance right now.")
+        return parse_ollama_balance(response.json())
+    except httpx.HTTPError as exc:
+        raise BalanceError("Could not reach Ollama to read balance.") from exc
+    finally:
+        if owns_client:
+            client.close()
+
+
+def cached_ollama_balance(*, api_key: str, host: str) -> dict:
+    global _balance_cache, _balance_cache_key
+    key = f"{host}\0{api_key}"
+    now = time.monotonic()
+    with _balance_lock:
+        if (
+            _balance_cache is not None
+            and _balance_cache_key == key
+            and now - _balance_cache[0] < _BALANCE_CACHE_TTL
+        ):
+            return dict(_balance_cache[1])
+    fresh = fetch_ollama_balance(api_key=api_key, host=host)
+    with _balance_lock:
+        _balance_cache = (now, fresh)
+        _balance_cache_key = key
+    return dict(fresh)
 
 
 def parse_json_object(text: str) -> dict:
