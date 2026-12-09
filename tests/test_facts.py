@@ -1,7 +1,7 @@
 import json
 
 from app.schemas import Experience, FitResult, GapItem, GapReport, JobExtract, Profile, SkillMark, TailoredDraft
-from app.services.facts import FactError, claims_skill_on_cv, ground_gap, ground_tailored, years_gap
+from app.services.facts import FactError, claims_skill_on_cv, ground_gap, ground_tailored, profile_corpus, years_gap
 from app.services.pipeline import report_when_blocked
 from tests.samples import SAMPLE_FIT, SAMPLE_PROFILE
 
@@ -183,3 +183,25 @@ def test_years_only_failure_returns_the_years_item():
 def test_round_trip_json():
     raw = json.dumps(SAMPLE_PROFILE.model_dump())
     assert Profile.model_validate_json(raw).contact.name == "Ada Lovelace"
+
+
+def test_profile_corpus_includes_projects_and_academic_highlights():
+    profile = Profile.model_validate(
+        {
+            **SAMPLE_PROFILE.model_dump(),
+            "education": [
+                {
+                    "school": "Example University",
+                    "credential": "BSc Computer Science",
+                    "year": "2025",
+                    "highlights": ["First class honours"],
+                }
+            ],
+            "custom_sections": [
+                {"id": "custom-projects", "title": "Projects", "items": ["Built a timetable app for campus clubs."]}
+            ],
+        }
+    )
+    corpus = profile_corpus(profile)
+    assert "Built a timetable app for campus clubs." in corpus
+    assert "First class honours" in corpus

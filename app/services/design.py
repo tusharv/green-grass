@@ -54,11 +54,19 @@ def designed_html(document: CvDocument, design: ResumeDesign, photo: str = '', *
             f'<div class="role-line"><h3 data-edit-path="experience.{index}.title">{e(role.title)}</h3>{when}</div>'
             f'<p class="job-meta" data-edit-path="experience.{index}.employer">{e(role.employer)}</p></div></div><ul>{bullets}</ul></div>'
         )
-    schools = ''.join(
-        f'<div class="school"><div class="school-line"><strong data-edit-path="education.{i}.credential">{e(s.credential)}</strong>'
-        f'<span class="school-year" data-edit-path="education.{i}.year">{e(s.year)}</span></div><p data-edit-path="education.{i}.school">{e(s.school)}</p></div>'
-        for i, s in enumerate(document.education)
-    )
+    schools = []
+    for i, s in enumerate(document.education):
+        highlights = ''.join(
+            f'<li data-edit-path="education.{i}.highlights.{j}">{e(h)}</li>'
+            for j, h in enumerate(s.highlights)
+        )
+        highlight_list = f'<ul class="school-highlights">{highlights}</ul>' if highlights else ''
+        schools.append(
+            f'<div class="school"><div class="school-line"><strong data-edit-path="education.{i}.credential">{e(s.credential)}</strong>'
+            f'<span class="school-year" data-edit-path="education.{i}.year">{e(s.year)}</span></div>'
+            f'<p data-edit-path="education.{i}.school">{e(s.school)}</p>{highlight_list}</div>'
+        )
+    schools = ''.join(schools)
     sections = {
         'summary': ('Profile', f'<p data-edit-path="summary">{e(document.summary)}</p>' if document.summary else ''),
         'experience': ('Experience', ''.join(roles)),

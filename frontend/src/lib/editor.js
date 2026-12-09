@@ -7,7 +7,7 @@ export function moveItem(items, from, to) {
 }
 export function editText(profile, path, text) {
   // Only paths emitted by the document renderer may be edited in the canvas.
-  if (!/^(summary|contact\.name|skills\.\d+|experience\.\d+\.(title|employer|bullets\.\d+)|education\.\d+\.(school|credential|year)|custom_sections\.\d+\.items\.\d+)$/.test(path)) return profile;
+  if (!/^(summary|contact\.name|skills\.\d+|experience\.\d+\.(title|employer|bullets\.\d+)|education\.\d+\.(school|credential|year|highlights\.\d+)|custom_sections\.\d+\.items\.\d+)$/.test(path)) return profile;
   const next = structuredClone(profile);
   const parts = path.split('.');
   const field = parts.pop();

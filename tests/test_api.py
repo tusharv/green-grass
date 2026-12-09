@@ -417,6 +417,7 @@ def test_employer_profile_is_the_saved_cv_without_the_practice_plan(tmp_path):
     assert body["candidate_name"] == "Ada Lovelace"
     assert body["cv_id"] == cv_id
     assert "share_path" not in body
+    assert body["saved_document"]["summary"] == SAMPLE_PROFILE.summary
     application_id = body["id"]
 
     assert guest.get("/api/profiles/not-a-real-token").status_code == 404

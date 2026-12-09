@@ -35,7 +35,10 @@ def profile_corpus(profile: Profile) -> str:
     for role in profile.experience:
         parts.extend([role.employer, role.title, role.start, role.end, *role.bullets])
     for school in profile.education:
-        parts.extend([school.school, school.credential, school.year])
+        parts.extend([school.school, school.credential, school.year, *school.highlights])
+    for section in profile.custom_sections:
+        parts.append(section.title)
+        parts.extend(section.items)
     return "\n".join(part for part in parts if part)
 
 

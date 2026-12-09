@@ -36,8 +36,12 @@ def document_html(document: CvDocument) -> str:
         line = ", ".join(
             escape(part) for part in [school.credential, school.school, school.year] if part
         )
-        if line:
-            schools.append(f"<p>{line}</p>")
+        highlights = "".join(f"<li>{escape(item)}</li>" for item in school.highlights)
+        if line or highlights:
+            block = f"<p>{line}</p>" if line else ""
+            if highlights:
+                block += f"<ul>{highlights}</ul>"
+            schools.append(f"<section class='school'>{block}</section>")
     custom_sections = ''.join(_section(section.title, '<ul>' + ''.join(
         f'<li>{escape(item)}</li>' for item in section.items) + '</ul>', 'role')
         for section in document.custom_sections if section.items)

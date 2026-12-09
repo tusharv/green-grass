@@ -20,6 +20,12 @@ def evidence_catalog(document):
             evidence[f'w{index}b{number}'] = {'kind': 'work', 'text': bullet, **identity}
     for index, school in enumerate(document.get('education', [])):
         evidence[f'e{index}'] = {'kind': 'education', 'text': json.dumps(school)}
+        for number, highlight in enumerate(school.get('highlights') or []):
+            evidence[f'e{index}h{number}'] = {
+                'kind': 'education_highlight',
+                'text': highlight,
+                'school': school.get('school', '') or school.get('credential', ''),
+            }
     if document.get('summary'):
         evidence['summary'] = {'kind': 'summary', 'text': document['summary']}
     for index, section in enumerate(document.get('custom_sections', [])):

@@ -29,6 +29,7 @@
 <section class="stack narrow">
   <h1>Upload a CV</h1>
   <p class="lede">Use a text PDF or a DOCX, up to 5 MB. Scans cannot be read. The original file is not kept.</p>
+  <p class="hint">Applying for an internship or your first role? Internships and part-time jobs count as experience. Projects, honours and coursework can be captured from your upload and refined in the CV editor.</p>
   <form onsubmit={submit} aria-busy={busy}>
     <label>
       CV file

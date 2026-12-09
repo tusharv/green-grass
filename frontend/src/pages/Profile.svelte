@@ -19,11 +19,20 @@
   const contact = $derived(doc.contact || {});
   const roles = $derived(doc.experience || []);
   const skills = $derived(doc.skills || []);
-  const schools = $derived((doc.education || []).filter((school) => school.school || school.credential));
+  const schools = $derived((doc.education || []).filter((school) => school.school || school.credential || school.highlights?.length));
+  const extras = $derived((doc.custom_sections || []).filter((section) => section.items?.length));
   const firstName = $derived((profile?.name || '').split(/\s+/)[0] || 'the candidate');
   const current = $derived(roles.find((role) => isCurrent(role)) || null);
   const lead = $derived(current || roles[0] || null);
-  const since = $derived(earliestYear(roles));
+  const studyHeadline = $derived.by(() => {
+    if (lead?.title) return null;
+    const school = schools[0];
+    if (!school) return null;
+    const credential = school.credential || school.school;
+    return credential ? { title: credential, employer: school.credential && school.school ? school.school : '' } : null;
+  });
+  const headline = $derived(lead || studyHeadline);
+  const since = $derived(earliestYear(roles) ?? earliestYear(schools.map((school) => ({ start: school.year }))));
   const employers = $derived(new Set(roles.map((role) => (role.employer || '').trim().toLowerCase()).filter(Boolean)).size);
   const links = $derived((contact.links || []).filter(Boolean).map(describeLink));
   const intro = $derived(emphasize(doc.summary || '', skills));
@@ -33,6 +42,7 @@
     [
       doc.summary && { id: 'about', label: 'About' },
       roles.length && { id: 'experience', label: 'Experience' },
+      ...extras.map((section) => ({ id: section.id, label: section.title })),
       skills.length && { id: 'skills', label: 'Skills' },
       schools.length && { id: 'education', label: 'Education' },
     ].filter(Boolean),
@@ -153,7 +163,7 @@
 
 <svelte:head>
   {#if profile}
-    <title>{profile.name}{lead?.title ? ` — ${lead.title}` : ''}</title>
+    <title>{profile.name}{headline?.title ? ` — ${headline.title}` : ''}</title>
   {/if}
   <meta name="robots" content="noindex" />
 </svelte:head>
@@ -190,9 +200,9 @@
         <Avatar name={profile.name} url={profile.photo?.url || ''} class="pf-portrait" />
         <div class="pf-name">
           <h1>{profile.name}</h1>
-          {#if lead?.title}
+          {#if headline?.title}
             <p class="pf-headline">
-              {lead.title}{#if lead.employer}<span class="pf-at">{' at '}{lead.employer}</span>{/if}
+              {headline.title}{#if headline.employer}<span class="pf-at">{' at '}{headline.employer}</span>{/if}
             </p>
           {/if}
           {#if contact.location || links.length}
@@ -282,6 +292,18 @@
             </ol>
           </section>
         {/if}
+
+        {#each extras as section (section.id)}
+          <section id={section.id} class="pf-section" aria-labelledby="{section.id}-title">
+            <h2 id="{section.id}-title" class="pf-label">{section.title}</h2>
+            <ul class="pf-bullets pf-extra">
+              {#each section.items as item, index (index)}
+                {@const line = leadIn(item)}
+                <li>{#if line.lead}<strong>{line.lead}.</strong>{' '}{/if}{line.text}</li>
+              {/each}
+            </ul>
+          </section>
+        {/each}
       </div>
 
       <aside class="pf-side">
@@ -289,7 +311,7 @@
           <h2 id="glance-title" class="pf-label">At a glance</h2>
           <dl>
             <div><dt>Shared for</dt><dd>{profile.role_title}</dd></div>
-            {#if since}<div><dt>Working since</dt><dd class="pf-num">{since}</dd></div>{/if}
+            {#if since}<div><dt>{roles.length ? 'Working since' : 'In study since'}</dt><dd class="pf-num">{since}</dd></div>{/if}
             {#if roles.length}
               <div>
                 <dt>Experience</dt>
@@ -323,6 +345,13 @@
                   <p class="pf-credential">{school.credential || school.school}</p>
                   {#if school.credential && school.school}<p>{school.school}</p>{/if}
                   {#if school.year}<p class="pf-num pf-year">{school.year}</p>{/if}
+                  {#if school.highlights?.length}
+                    <ul class="pf-bullets pf-school-highlights">
+                      {#each school.highlights as highlight, hi (hi)}
+                        <li>{highlight}</li>
+                      {/each}
+                    </ul>
+                  {/if}
                 </li>
               {/each}
             </ul>

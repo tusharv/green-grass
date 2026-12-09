@@ -32,6 +32,7 @@ def test_editor_saves_confirmed_source_and_preserves_other_assessments(tmp_path)
     base, body = editor(client, row)
     body['profile']['summary'] = 'My own carefully chosen wording.'
     body['profile']['contact']['location'] = 'London'
+    body['profile']['education'][0]['highlights'] = ['Dean\'s list']
     body['profile']['custom_sections'] = [{'id': 'custom-projects', 'title': 'Projects', 'items': ['Built a parser.']}]
     body['design']['sections'] = ['skills', 'custom-projects', 'experience', 'summary']
     response = client.post(base + '/editor', json=body, headers=_headers(_csrf(client)))

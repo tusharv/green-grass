@@ -49,8 +49,8 @@
   const hidden = $derived(draft ? [...Object.keys(baseSections),...draft.profile.custom_sections.map(s => s.id)].filter(key => !draft.design.sections.includes(key)) : []);
   const templates = [{id:'classic',name:'Classic',note:'Traditional'}, {id:'modern',name:'Modern',note:'Two columns'}, {id:'creative',name:'Creative',note:'Botanical'}, {id:'minimal',name:'Minimal',note:'Clean & simple'}];
   const palettes = [['forest','Forest','#245747'],['navy','Navy','#203c64'],['plum','Plum','#603c65'],['terracotta','Terracotta','#8b4535'],['slate','Slate','#364454'],['teal','Teal','#15616a']];
-  const sectionIcon = key => ({summary:'summary',experience:'role',skills:'skills',education:'education',Projects:'folder',Certifications:'award',Languages:'language'})[key] || 'cv';
-  const sectionNote = key => ({Projects:'Show practical work and what you contributed.',Certifications:'Include qualifications you have earned.',Languages:'State the languages you use and your proficiency.','Custom section':'Add another relevant part of your story.'})[key] || 'Restore this section and its saved text.';
+  const sectionIcon = key => ({summary:'summary',experience:'role',skills:'skills',education:'education',Projects:'folder',Certifications:'award',Languages:'language','Academic achievements':'education'})[key] || 'cv';
+  const sectionNote = key => ({Projects:'Show practical work and what you contributed.','Academic achievements':'Honours, scholarships, societies and other results from study.',Certifications:'Include qualifications you have earned.',Languages:'State the languages you use and your proficiency.','Custom section':'Add another relevant part of your story.'})[key] || 'Restore this section and its saved text.';
   const title = key => baseSections[key] || draft?.profile.custom_sections.find(s => s.id === key)?.title || key;
 
   $effect(() => {onstatechange({dirty:Boolean(dirty),busy});});
@@ -106,7 +106,7 @@
     if (!addChoice) return;
     let key = addChoice;
     commit(next => {
-      if (['Projects','Certifications','Languages','Custom section'].includes(key)) {
+      if (['Projects','Academic achievements','Certifications','Languages','Custom section'].includes(key)) {
         const section = {id:`custom-${crypto.randomUUID()}`,title:key,items:[]};
         next.profile.custom_sections.push(section); key = section.id;
       }
@@ -228,7 +228,7 @@
 </section>
 <EditorModal bind:open={addOpen} title="Add to your CV" description="Choose a section that helps someone understand your experience." labelId="add-section-title">
   <div class="section-library">
-    {#each [...hidden,'Projects','Certifications','Languages','Custom section'] as choice}
+    {#each [...hidden,'Projects','Academic achievements','Certifications','Languages','Custom section'] as choice}
       <button type="button" onclick={() => {addChoice=choice;addSection();}}><span class="library-icon"><Icon name={sectionIcon(choice)} size={22}/></span><span><strong>{title(choice)}</strong><small>{sectionNote(choice)}</small></span><Icon name="plus" size={18}/></button>
     {/each}
   </div>

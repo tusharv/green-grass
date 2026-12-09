@@ -181,6 +181,12 @@
             <p class="artifact-note">Review the wording below before downloading your PDF.</p>
             {#if row.design_html}<DesignDocument logosUrl={`/api/applications/${id}/logos`} html={row.design_html} title="Your saved CV design" />{:else}<CvSheet document={row.result.document} logosUrl={`/api/applications/${id}/logos`} />{/if}
           </section>
+        {:else if row.saved_document}
+          <section aria-labelledby="saved-cv-title">
+            <h2 id="saved-cv-title" class="artifact-heading">Your saved CV for this role</h2>
+            <p class="artifact-note">Employers who open your shared link see this version. Highlight internships, projects and academic achievements in <a href={`/applications/${id}/edit`}>Design and edit CV</a> so your story is easy to read.</p>
+            {#if row.design_html}<DesignDocument logosUrl={`/api/applications/${id}/logos`} html={row.design_html} title="Your saved CV design" />{:else}<CvSheet document={row.saved_document} roleTitle={row.role_title} logosUrl={`/api/applications/${id}/logos`} />{/if}
+          </section>
         {/if}
       </div>
     </div>

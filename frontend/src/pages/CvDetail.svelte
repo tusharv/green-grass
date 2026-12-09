@@ -6,6 +6,7 @@
   import PhotoPicker from '../lib/PhotoPicker.svelte';
   import { navigate } from '../lib/nav.svelte.js';
   import { api } from '../lib/session.svelte.js';
+  import { hasStorySections, isEarlyCareer } from '../lib/earlyCareer.js';
 
   let { id } = $props();
   let cv = $state(null);
@@ -73,6 +74,11 @@
       github={cv.github}
       hasLinkedin={(cv.profile?.contact?.links || []).some((link) => /linkedin\.com/i.test(link))}
     />
+    {#if isEarlyCareer(cv.profile) && !hasStorySections(cv.profile)}
+      <div class="early-career-card" role="note">
+        <p><strong>Intern or first job?</strong> Make sure internships sit under Experience, and add <em>Projects</em> and academic highlights under Education or an <em>Academic achievements</em> section. After you check a role, use <strong>Design and edit CV</strong> to arrange them for employers.</p>
+      </div>
+    {/if}
     <CvSheet document={cv.profile} logosUrl={`/api/cvs/${id}/logos`} />
     <div class="section-head">
       <h2><Icon name="role" size={18} /> Roles checked</h2>
@@ -116,3 +122,16 @@
     {/if}
   {/if}
 </section>
+
+<style>
+  .early-career-card {
+    padding: 1rem 1.1rem;
+    border-radius: var(--radius-control);
+    border: 1px solid #cad6cc;
+    background: #eef5f0;
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+  .early-career-card p { margin: 0; color: var(--ink); }
+  .early-career-card strong { font-weight: 600; }
+</style>

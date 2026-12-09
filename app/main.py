@@ -781,6 +781,7 @@ def _application_detail(row: Application) -> dict:
         "design": row.result_json.get("design"),
         "design_html": designed_html(CvDocument.model_validate(_employer_document(row)), ResumeDesign.model_validate(row.result_json["design"]), _design_photo(row.cv, web=True)) if row.result_json.get("design") else None,
         "skill_board": row.skill_board_json,
+        "saved_document": _employer_document(row),
         "result": {key: value for key, value in row.result_json.items() if key not in ("cover_letter", "application_insights")},
     }
 

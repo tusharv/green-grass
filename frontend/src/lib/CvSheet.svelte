@@ -8,7 +8,7 @@
   const hasSummary = $derived(Boolean(document?.summary));
   const hasExperience = $derived(Boolean(document?.experience?.length));
   const hasSkills = $derived(Boolean(document?.skills?.length));
-  const hasEducation = $derived(Boolean(document?.education?.length));
+  const hasEducation = $derived(Boolean(document?.education?.some((school) => school.school || school.credential || school.year || school.highlights?.length)));
   const hasMain = $derived(hasSummary || hasExperience || Boolean(document?.custom_sections?.some(s => s.items.length)));
   const hasSide = $derived(hasSkills || hasEducation);
 
@@ -140,7 +140,7 @@
               <h3><span class="mark"><Icon name="education" size={14} /></span> Education</h3>
               {#each document.education as school, index (index)}
                 {@const title = school.credential || school.school}
-                {#if title || school.year}
+                {#if title || school.year || school.highlights?.length}
                   <div class="school">
                     {#if title || school.year}
                       <p class="school-line">
@@ -149,6 +149,13 @@
                       </p>
                     {/if}
                     {#if school.credential && school.school}<p class="school-name">{school.school}</p>{/if}
+                    {#if school.highlights?.length}
+                      <ul>
+                        {#each school.highlights as highlight, hi (hi)}
+                          <li>{highlight}</li>
+                        {/each}
+                      </ul>
+                    {/if}
                   </div>
                 {/if}
               {/each}

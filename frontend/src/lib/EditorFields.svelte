@@ -62,10 +62,12 @@
           <label>School<input value={school.school} oninput={e => field('education',i,'school',e.currentTarget.value)}/></label>
           <label>Qualification<input value={school.credential} oninput={e => field('education',i,'credential',e.currentTarget.value)}/></label>
           <label>Year<input value={school.year} oninput={e => field('education',i,'year',e.currentTarget.value)}/></label>
+          <label>Academic highlights · one per line<textarea rows="5" placeholder="Honours, scholarships, thesis, societies, relevant coursework" value={(school.highlights || []).join('\n')} oninput={e => field('education',i,'highlights',lines(e.currentTarget.value))}></textarea></label>
         </div>
       {/snippet}
     </EditorList>
-    <button class="add" type="button" onclick={() => onedit(p => {p.education.push({school:'',credential:'',year:''});})}><Icon name="plus" size={16}/> Add education</button>
+    <p class="hint">Use highlights for dean's list entries, scholarships, thesis titles and other academic achievements.</p>
+    <button class="add" type="button" onclick={() => onedit(p => {p.education.push({school:'',credential:'',year:'',highlights:[]});})}><Icon name="plus" size={16}/> Add education</button>
   {:else if customIndex >= 0}
     <h3>Additional section</h3>
     <label>Section title<input value={profile.custom_sections[customIndex].title} oninput={e => onedit(p => {p.custom_sections[customIndex].title = e.currentTarget.value;})}/></label>

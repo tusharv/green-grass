@@ -25,6 +25,7 @@ class Education(BaseModel):
     school: str = ""
     credential: str = ""
     year: str = ""
+    highlights: list[Annotated[str, Field(max_length=4000)]] = Field(default_factory=list, max_length=20)
 
 
 class CustomSection(BaseModel):
