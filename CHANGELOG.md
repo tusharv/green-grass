@@ -1,3 +1,12 @@
+# [](https://github.com/tusharv/green-grass/compare/v0.12.0...v) (2026-12-09)
+
+
+### Features
+
+* public link for raw cv without mapping ([3dbc14d](https://github.com/tusharv/green-grass/commit/3dbc14d49aefaa38787d013d39c2260466efa9e8))
+
+
+
 # [](https://github.com/tusharv/green-grass/compare/v0.11.0...v) (2026-12-09)
 
 
