@@ -180,17 +180,33 @@
     padding: 9px 14px;
     border-radius: 7px;
     font-size: 13px;
+    line-height: 1.2;
+    font-weight: 600;
     text-decoration: none;
+    cursor: pointer;
+    transform: none;
   }
   .primary {
     background: #245747;
     color: white;
     border: 1px solid #245747;
   }
+  .primary:hover,
+  .primary:active {
+    background: #1c4738;
+    color: white;
+    transform: none;
+  }
   .secondary {
     background: white;
     color: #245747;
     border: 1px solid #cedcd2;
+  }
+  .secondary:hover,
+  .secondary:active {
+    background: #edf4ef;
+    color: #245747;
+    transform: none;
   }
   .hint {
     margin: 0;

@@ -177,28 +177,51 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+    align-items: start;
   }
   .template-list button {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: 9px;
     width: 100%;
+    height: auto;
     min-height: 76px;
+    max-height: none;
     padding: 10px;
     text-align: left;
     border: 1px solid var(--line);
     border-radius: 7px;
     background: white;
+    color: var(--ink);
+    font-weight: 400;
+    font-size: 13px;
+    line-height: 1.3;
     cursor: pointer;
+    transform: none;
+  }
+  .template-list button:hover,
+  .template-list button:active {
+    background: #edf4ef;
+    color: var(--ink);
+    transform: none;
   }
   .template-list button.selected {
     border: 2px solid #245747;
     padding: 9px;
     background: #f4f9f5;
   }
+  .template-meta {
+    display: block;
+    min-width: 0;
+    flex: 1;
+  }
   .template-meta strong {
     display: block;
     font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
   }
   .template-meta small {
     display: block;
@@ -208,12 +231,16 @@
   }
   .mini-page {
     display: block;
-    flex: 0 0 32px;
+    flex: 0 0 auto;
+    flex-shrink: 0;
     width: 32px;
     height: 46px;
     border: 1px solid #d5dfd8;
     padding: 5px;
+    margin: 0;
     background: #fff;
+    box-sizing: border-box;
+    font-style: normal;
   }
   .mini-page i,
   .mini-page b,
@@ -222,6 +249,7 @@
     height: 2px;
     background: #91a99a;
     margin-bottom: 4px;
+    font-style: normal;
   }
   .mini-page i {
     width: 70%;
@@ -242,20 +270,37 @@
     background: #526458;
   }
   .palette-list {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
   }
   .palette-list button {
-    justify-self: center;
+    box-sizing: border-box;
+    display: block;
+    flex: 0 0 auto;
     width: 32px;
     height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+    max-width: 32px;
+    max-height: 32px;
     padding: 0;
     border: 3px solid white;
     box-shadow: 0 0 0 1px #d6dfd9;
     border-radius: 50%;
     background: var(--swatch);
+    color: transparent;
+    font-size: 0;
+    line-height: 0;
     cursor: pointer;
+    transform: none;
+  }
+  .palette-list button:hover,
+  .palette-list button:active {
+    background: var(--swatch);
+    filter: brightness(1.06);
+    transform: none;
   }
   .palette-list button.chosen {
     box-shadow: 0 0 0 2px #245747;
