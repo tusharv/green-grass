@@ -421,6 +421,7 @@ def test_employer_profile_is_the_saved_cv_without_the_practice_plan(tmp_path):
     application_id = body["id"]
 
     assert guest.get("/api/profiles/not-a-real-token").status_code == 404
+    assert guest.get("/api/cv-pages/not-a-real-token").status_code == 404
     assert owner.post(f"/api/applications/{application_id}/profile").status_code == 403
     assert owner.get(f"/api/applications/{application_id}").json().get("share_path") is None
 
@@ -495,6 +496,71 @@ def test_employer_profile_is_the_saved_cv_without_the_practice_plan(tmp_path):
     assert removed.status_code == 204
     assert guest.get(f"/api/profiles/{new_token}").status_code == 404
     assert owner.get(f"/api/cvs/{cv_id}").status_code == 200
+
+
+def test_cv_public_links_exist_without_a_role_check(tmp_path):
+    client = _client(tmp_path, ScriptedModel(suitable_job().model_dump(), rewrite=REWRITE))
+    guest = TestClient(client.app)
+    _register(client)
+    cv_id = _upload(client)
+    body = client.get(f"/api/cvs/{cv_id}").json()
+    links = body["public_links"]
+    assert "public_design" in body
+    assert links["raw_path"].startswith("/cv/ada-lovelace-")
+    assert links["design_path"] == links["raw_path"] + "/design"
+    token = links["raw_path"].rsplit("/", 1)[-1]
+
+    raw = guest.get(f"/api/cv-pages/{token}")
+    assert raw.status_code == 200, raw.text
+    snapshot = raw.json()
+    assert snapshot["name"] == "Ada Lovelace"
+    assert snapshot["document"]["summary"] == SAMPLE_PROFILE.summary
+    assert "role_title" not in snapshot
+
+    designed = guest.get(f"/api/cv-pages/{token}?view=design")
+    assert designed.status_code == 200, designed.text
+    assert designed.json()["design_html"]
+    assert "role_title" not in designed.json()
+
+    themed = guest.get(
+        f"/api/cv-pages/{token}?view=design&template=creative&accent=%23112233&font=sans&show_photo=0"
+    )
+    assert themed.status_code == 200, themed.text
+    themed_html = themed.json()["design_html"]
+    assert themed_html != designed.json()["design_html"]
+
+    saved = client.post(
+        "/api/applications",
+        json={"cv_id": cv_id, "role_title": "Engineer", "job_description": "Required: Python and SQL."},
+        headers=_headers(_csrf(client)),
+    )
+    assert saved.status_code == 201, saved.text
+    application_id = saved.json()["id"]
+    design = {
+        "template": "modern",
+        "accent": "#112233",
+        "palette": "custom",
+        "font": "sans",
+        "photo_size": "medium",
+        "photo_shape": "round",
+        "text_size": "medium",
+        "spacing": "comfortable",
+        "show_photo": False,
+        "company_logos": {},
+        "sections": ["summary", "experience", "skills", "education"],
+    }
+    updated = client.post(
+        f"/api/applications/{application_id}/design",
+        json=design,
+        headers=_headers(_csrf(client)),
+    )
+    assert updated.status_code == 200, updated.text
+    designed_after = guest.get(f"/api/cv-pages/{token}?view=design").json()["design_html"]
+    assert "modern" in designed_after or "#112233" in designed_after
+
+    deleted = client.delete(f"/api/cvs/{cv_id}", headers=_headers(_csrf(client)))
+    assert deleted.status_code == 204
+    assert guest.get(f"/api/cv-pages/{token}").status_code == 404
 
 
 def test_ready_profile_uses_the_fact_checked_cv(tmp_path):

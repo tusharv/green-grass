@@ -42,6 +42,29 @@ class CV(Base):
         cascade="all, delete-orphan",
         uselist=False,
     )
+    public_share: Mapped["CvShare | None"] = relationship(
+        back_populates="cv",
+        cascade="all, delete-orphan",
+        uselist=False,
+    )
+
+
+class CvShare(Base):
+    """Public CV pages without a role check. Raw and designed views use the same token."""
+
+    __tablename__ = "cv_shares"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cv_id: Mapped[int] = mapped_column(
+        ForeignKey("cvs.id", ondelete="CASCADE"),
+        unique=True,
+        index=True,
+    )
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    design_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    cv: Mapped[CV] = relationship(back_populates="public_share")
 
 
 class CvPhoto(Base):

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import require_csrf, require_user
 from app.cv_chat_routes import claim, current_conversation, expect_revision, job_fingerprint
-from app.models import Application, CV
+from app.models import Application, CV, CvShare
 from app.schemas import CvDocument, Profile, ResumeDesign
 from app.services.cv_chat import fingerprint
 from app.services.design import designed_html
@@ -128,6 +128,9 @@ def register_cv_editor(app, get_db, owned_application, model_client, application
             db.rollback()
             raise HTTPException(409, 'The CV or role changed while saving. Nothing was changed; reload the editor.')
         payload['design'] = body.design.model_dump()
+        share = db.scalar(select(CvShare).where(CvShare.cv_id == row.cv_id))
+        if share is not None:
+            share.design_json = body.design.model_dump()
         if changed:
             cv.profile_json = body.profile.model_dump()
             row.fit_score, row.suitable = fit.score, fit.suitable

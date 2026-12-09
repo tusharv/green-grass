@@ -8,8 +8,10 @@
   import EditorFields from './EditorFields.svelte';
   import { rememberDraft, recallDraft, forgetDraft } from './editorDrafts.js';
   import { baseSections, changedSections, companyKey, editText, moveItem } from './editor.js';
+  import DesignedCvShare from './DesignedCvShare.svelte';
+  import { designPalettes, designTemplates } from './designDefaults.js';
 
-  let { id, cvId, shared = false, blocked = false, revision = 0, onsave = () => {}, onstatechange = () => {} } = $props();
+  let { id, cvId, designShareBase = '', shared = false, blocked = false, revision = 0, onsave = () => {}, onstatechange = () => {} } = $props();
   let loading = $state(false);
   let saving = $state(false);
   let uploading = $state(false);
@@ -40,15 +42,17 @@
   let future = $state([]);
   let addChoice = $state('');
   let loadedRevision = $state(0);
+  let designLinkOpen = $state(false);
   const serialize = value => JSON.stringify(value);
+  const shareToken = $derived(designShareBase.match(/^\/cv\/([^/]+)\/design$/)?.[1] || '');
   const clone = value => JSON.parse(serialize(value));
   const busy = $derived(saving || uploading || loading);
   const dirty = $derived(draft && initial && serialize(draft) !== serialize(initial));
   const canvasCurrent = $derived(Boolean(draft) && (renderedDraft === serialize(draft) || canvasFocused));
   const factualChanges = $derived(draft && initial ? changedSections(initial.profile,draft.profile) : []);
   const hidden = $derived(draft ? [...Object.keys(baseSections),...draft.profile.custom_sections.map(s => s.id)].filter(key => !draft.design.sections.includes(key)) : []);
-  const templates = [{id:'classic',name:'Classic',note:'Traditional'}, {id:'modern',name:'Modern',note:'Two columns'}, {id:'creative',name:'Creative',note:'Botanical'}, {id:'minimal',name:'Minimal',note:'Clean & simple'}];
-  const palettes = [['forest','Forest','#245747'],['navy','Navy','#203c64'],['plum','Plum','#603c65'],['terracotta','Terracotta','#8b4535'],['slate','Slate','#364454'],['teal','Teal','#15616a']];
+  const templates = designTemplates;
+  const palettes = designPalettes;
   const sectionIcon = key => ({summary:'summary',experience:'role',skills:'skills',education:'education',Projects:'folder',Certifications:'award',Languages:'language','Academic achievements':'education'})[key] || 'cv';
   const sectionNote = key => ({Projects:'Show practical work and what you contributed.','Academic achievements':'Honours, scholarships, societies and other results from study.',Certifications:'Include qualifications you have earned.',Languages:'State the languages you use and your proficiency.','Custom section':'Add another relevant part of your story.'})[key] || 'Restore this section and its saved text.';
   const title = key => baseSections[key] || draft?.profile.custom_sections.find(s => s.id === key)?.title || key;
@@ -210,6 +214,11 @@
               <label>Photo shape<select value={draft.design.photo_shape} onchange={e => editDesign(d => {d.photo_shape=e.currentTarget.value;})}><option value="round">Round</option><option value="square">Square</option><option value="rounded">Rounded square</option><option value="portrait">Arch</option></select></label>
               <p class="hint"><a href={`/cvs/${cvId}`}>Change your profile photo on your saved CV.</a> Save your editor changes before leaving.</p>
             {/if}
+            {#if designShareBase}
+              <button type="button" class="design-share-open" onclick={() => (designLinkOpen = true)}>
+                <Icon name="share" size={16} /> Customize public link
+              </button>
+            {/if}
           {/if}
           </div>
         </fieldset>
@@ -262,6 +271,16 @@
           {#if error}<p class="notice error" role="alert">{error}</p>{/if}
         </section>
 </EditorModal>
+{#if draft && designShareBase}
+  <DesignedCvShare
+    bind:open={designLinkOpen}
+    designPath={designShareBase}
+    token={shareToken}
+    profile={draft.profile}
+    initialDesign={draft.design}
+    editorHref={`/applications/${id}/edit`}
+  />
+{/if}
 <style>
 .design-panel {display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;border:1px solid #cddbd3;border-radius:10px;background:var(--sheet);overflow:hidden;}
 .editor-toolbar {display:flex;flex-shrink:0;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;background:#f7faf8;border-bottom:1px solid var(--line);font-size:12px;}
@@ -316,4 +335,6 @@ button.save-button:hover {color:white;background:#1c4738;}.toolbar-actions .mobi
 .section-library {display:grid;gap:9px;}.section-library button {display:flex;justify-content:flex-start;gap:12px;padding:14px;border:1px solid #dae5dd;border-radius:9px;background:white;text-align:left;}.section-library button:hover {background:#f1f7f3;border-color:#91ae9b;}.section-library button>span:nth-child(2) {flex:1;}.section-library strong {display:block;font-size:14px;}.section-library small {display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.5;margin-top:4px;}.library-icon {display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;background:#edf5ef;border-radius:10px;color:#386b4a;}
 .popup-fields {border:0;padding:0;margin:0;min-width:0;}.popup-footer {display:flex;justify-content:flex-end;gap:10px;margin-top:20px;}.popup-footer button {padding:10px 14px;border-radius:6px;font-size:12px;}.popup-footer .delete-section {margin-right:auto;}
 .help-steps {display:grid;gap:20px;}.help-steps>div {display:flex;gap:14px;color:#386b4a;}.help-steps h3 {font-size:14px;color:var(--ink);margin:0;}.help-steps p {font-size:13px;line-height:1.65;color:var(--muted);margin:5px 0 0;}
+.design-share-open {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;margin-top:8px;padding:10px 12px;border:1px solid #cedcd2;border-radius:7px;background:white;color:#245747;font-size:13px;}
+.design-share-open:hover {background:#edf4ef;}
 </style>

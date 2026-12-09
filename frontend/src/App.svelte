@@ -18,6 +18,7 @@
   import Result from './pages/Result.svelte';
   import CvEditor from './pages/CvEditor.svelte';
   import Profile from './pages/Profile.svelte';
+  import PublicCv from './pages/PublicCv.svelte';
   import Legal from './pages/Legal.svelte';
   import Admin from './pages/Admin.svelte';
   import SampleEvaluation from './pages/SampleEvaluation.svelte';
@@ -97,8 +98,8 @@
         : 'Job Ready'}</title>
 </svelte:head>
 
-<div class="frame" class:editor-frame={route.name === 'editor'} class:bare={route.name === 'profile' || route.name === 'sample-profile'} class:landing-frame={route.name === 'home' && !session.user}>
-  {#if route.name !== 'profile' && route.name !== 'sample-profile'}
+<div class="frame" class:editor-frame={route.name === 'editor'} class:bare={route.name === 'profile' || route.name === 'sample-profile' || route.name === 'public-cv' || route.name === 'public-cv-design'} class:landing-frame={route.name === 'home' && !session.user}>
+  {#if route.name !== 'profile' && route.name !== 'sample-profile' && route.name !== 'public-cv' && route.name !== 'public-cv-design'}
   <header class="bar">
     <a class="brand-link" href="/" onclick={(event) => followLink(event, '/')}>
       <BrandLogo size={28} />
@@ -125,7 +126,7 @@
           <span class="account">{session.user.email}</span>
         </div>
         <button type="button" class="text signout-btn" onclick={signOut}>Sign out</button>
-      {:else if route.name !== 'profile'}
+      {:else if route.name !== 'profile' && route.name !== 'public-cv' && route.name !== 'public-cv-design'}
         <a
           class="button secondary"
           href="/login"
@@ -150,7 +151,7 @@
   {/if}
   <main>
     {#if !booted}
-      {#if route.name !== 'profile'}<p class="hint">Loading…</p>{/if}
+      {#if route.name !== 'profile' && route.name !== 'public-cv' && route.name !== 'public-cv-design'}<p class="hint">Loading…</p>{/if}
     {:else if route.name === 'login'}
       <Login />
     {:else if route.name === 'register'}
@@ -175,6 +176,10 @@
       {#key route.id}<Result id={route.id} />{/key}
     {:else if route.name === 'profile'}
       <Profile token={route.token} />
+    {:else if route.name === 'public-cv'}
+      <PublicCv token={route.token} />
+    {:else if route.name === 'public-cv-design'}
+      <PublicCv token={route.token} designed />
     {:else if route.name === 'sample-profile'}
       <Profile token={`sample-${route.sample}`} />
     {:else if route.name === 'sample-evaluation'}
@@ -189,7 +194,7 @@
       </section>
     {/if}
   </main>
-  {#if booted && route.name !== 'profile' && route.name !== 'sample-profile' && route.name !== 'editor'}
+  {#if booted && route.name !== 'profile' && route.name !== 'sample-profile' && route.name !== 'public-cv' && route.name !== 'public-cv-design' && route.name !== 'editor'}
     <Credits quiet={route.name === 'home' && !session.user} />
   {/if}
 </div>

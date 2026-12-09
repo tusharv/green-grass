@@ -76,7 +76,7 @@ The dedicated `/applications/{id}/edit` page's **Design and edit your CV** edito
 
 ## Routes
 
-Client: `/` desk, `/login`, `/register`, `/admin` (admins only), `/cvs/new`, `/cvs/{id}`, `/apply?cv={id}`, `/applications/{id}`, `/applications/{id}/edit`, `/profiles/{first}-{last}-{hash}` (no sign-in). The hash is 16 hex characters. A single name, or a name with no ASCII letters, uses that one word or `profile` before the hash.
+Client: `/` desk, `/login`, `/register`, `/admin` (admins only), `/cvs/new`, `/cvs/{id}`, `/apply?cv={id}`, `/applications/{id}`, `/applications/{id}/edit`, `/cv/{first}-{last}-{hash}` and `/cv/{first}-{last}-{hash}/design` (no sign-in, source CV only), `/profiles/{first}-{last}-{hash}` (no sign-in). The hash is 16 hex characters. A single name, or a name with no ASCII letters, uses that one word or `profile` before the hash.
 
 API, all under the signed-in user except session, register, login, and the public profile:
 
@@ -84,7 +84,7 @@ API, all under the signed-in user except session, register, login, and the publi
 - `GET /api/session` returns `{ csrf, user, impersonating }`. `user` includes `is_admin`. `ADMIN_EMAILS` (comma-separated) sets `is_admin` on register/login.
 - `POST /api/register`, `/api/login`, `/api/logout`
 - Admin ops (`is_admin` required; uses the real admin account even while viewing as a user): `GET /api/admin/users`, `GET /api/admin/users/{id}`, `GET|PATCH|DELETE /api/admin/cvs/{id}`, `GET|PATCH|DELETE /api/admin/applications/{id}`, `POST /api/admin/impersonate/{user_id}`, `POST /api/admin/stop-impersonation`. Admin patches are support overrides; fit math remains code-owned for normal role checks.
-- `GET|POST /api/cvs`, `GET|DELETE /api/cvs/{id}`. Deleting a CV deletes its role checks and its photo.
+- `GET|POST /api/cvs`, `GET|DELETE /api/cvs/{id}`. Deleting a CV deletes its role checks, photo, and public CV links. Each CV gets stable `public_links` (`raw_path`, `design_path`) when created or first opened; links use the live source profile, not a role check.
 - `GET|POST|DELETE /api/cvs/{id}/photo`, `POST /api/cvs/{id}/photo/github`. A photo is JPEG, PNG, or WebP up to 3 MB, stored only as a 640px square JPEG. With no choice saved, a GitHub link on the CV supplies the photo. DELETE means no photo, not "fall back to GitHub". LinkedIn photos cannot be fetched; people upload instead.
 - `POST /api/job-description` imports readable text from a public HTTP(S) job link for user review; it does not run the model or create an application. Fetches validate and pin public IPs, revalidate redirects, and limit time and response size.
 - `GET|POST /api/applications`, `GET|DELETE /api/applications/{id}`. Deleting a role check leaves the CV. Role checks may store an optional `job_url`; it is visible to the owner and excluded from public snapshots.
@@ -92,6 +92,7 @@ API, all under the signed-in user except session, register, login, and the publi
 - `POST /api/applications/{id}/design` saves validated template settings per role check; `POST /api/applications/{id}/design-preview` previews without saving. Saved settings style the existing employer link and eligible PDF without changing CV facts.
 - `GET /api/applications/{id}/pdf` only when `suitable` and `result.kind == "cv"`
 - `POST|DELETE /api/applications/{id}/profile` publishes or removes the employer link. Deleting the role check removes it too.
+- `GET /api/cv-pages/{token}` is the public source CV (no role title). `?view=design` adds `design_html` from the CV's saved template settings, overridable with query params (`template`, `accent`, `palette`, `font`, `photo_size`, `photo_shape`, `text_size`, `spacing`, `show_photo`, comma-separated `sections`). The matching public page is `/cv/{token}/design?...`. `GET /api/cv-pages/{token}/photo` and `/logos/{index}` accept the same design query params. Saved design syncs from the application editor and design save endpoints.
 - `GET /api/profiles/{token}` is the public snapshot: the candidate's name, the role title, and the CV. A ready result uses the fact-checked CV. A gap result uses the saved profile. It has no score, no practice plan, and no PDF. It includes the CV's current photo; `GET /api/profiles/{token}/photo` serves an uploaded one.
 
 Mutations require the `x-csrf-token` header from the session. A missing CV or application returns 404, including when it belongs to someone else. Passwords are at least 8 characters. Uploads are PDF or DOCX, at most 5 MB, at least 40 characters of text, at most 40,000 characters. Job descriptions are at most 20,000 characters. Scans are rejected.

@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -39,7 +39,7 @@ from app.config import MAX_JOB_CHARS, Settings, ensure_sqlite_parent, load_setti
 from app.cv_chat_routes import register_cv_chat
 from app.cv_editor_routes import register_cv_editor
 from app.database import Base, ensure_schema, make_engine, make_session_factory
-from app.models import Application, CV, CvPhoto, ProfileShare, User, utcnow
+from app.models import Application, CV, CvPhoto, CvShare, ProfileShare, User, utcnow
 from app.schemas import CvDocument, GapReport, Profile, ResumeDesign
 from app.services.design import designed_html
 from app.services.llm import ModelError, OllamaCloudClient, write_gap
@@ -225,12 +225,15 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         db.add(row)
         db.commit()
         db.refresh(row)
+        _ensure_cv_share(db, row)
         return _cv_detail(row)
 
     @app.get("/api/cvs/{cv_id}")
     def get_cv(cv_id: int, request: Request, db: Session = Depends(get_db)):
         user = require_user(request, db)
-        return _cv_detail(owned_cv(db, user, cv_id))
+        cv = owned_cv(db, user, cv_id)
+        _ensure_cv_share(db, cv)
+        return _cv_detail(cv)
 
     @app.delete("/api/cvs/{cv_id}", status_code=204)
     def delete_cv(cv_id: int, request: Request, db: Session = Depends(get_db)):
@@ -453,6 +456,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         require_csrf(request)
         row = owned_application(db, require_user(request, db), application_id)
         row.result_json = {**row.result_json, "design": body.model_dump()}
+        _sync_cv_design(db, row.cv_id, body)
         db.commit()
         db.refresh(row)
         return _application_detail(row)
@@ -616,6 +620,37 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(status_code=404, detail="That profile was not found.")
         return _photo_bytes(share.application.cv)
 
+    @app.get("/api/cv-pages/{token}")
+    def public_cv_page(token: str, request: Request, view: str = "", db: Session = Depends(get_db)):
+        share = _cv_share_by_token(db, token)
+        cv = share.cv
+        document = _source_cv_document(cv)
+        body = {
+            "name": (document.get("contact") or {}).get("name") or cv.label,
+            "document": document,
+            "photo": _photo(cv, document, f"/api/cv-pages/{token}/photo"),
+        }
+        if view == "design":
+            design = _design_for_public(share, request.query_params)
+            body["design_html"] = designed_html(
+                CvDocument.model_validate(document),
+                design,
+                _design_photo(cv, web=True),
+            )
+        return body
+
+    @app.get("/api/cv-pages/{token}/logos/{index}")
+    def public_cv_logo(token: str, index: int, request: Request, db: Session = Depends(get_db)):
+        share = _cv_share_by_token(db, token)
+        document = _source_cv_document(share.cv)
+        design = _design_for_public(share, request.query_params)
+        return company_logo(document, index, design.model_dump())
+
+    @app.get("/api/cv-pages/{token}/photo")
+    def public_cv_photo(token: str, db: Session = Depends(get_db)):
+        share = _cv_share_by_token(db, token)
+        return _photo_bytes(share.cv)
+
     @app.get("/presentation")
     def presentation_root():
         return RedirectResponse("/presentation/", status_code=307)
@@ -707,13 +742,17 @@ def _cv_summary(row: CV) -> dict:
 
 def _cv_detail(row: CV) -> dict:
     versions = sorted(row.applications, key=lambda item: item.created_at, reverse=True)
-    return {
+    payload = {
         **_cv_summary(row),
         "profile": row.profile_json,
         "photo": _photo(row, row.profile_json, f"/api/cvs/{row.id}/photo"),
         "github": _github_for(row.profile_json) or None,
         "versions": [_version_summary(item) for item in versions],
     }
+    if row.public_share is not None:
+        payload["public_links"] = _cv_public_links(row.public_share.token)
+        payload["public_design"] = dict(row.public_share.design_json or {})
+    return payload
 
 
 def _github_for(document: dict | None) -> str:
@@ -823,10 +862,79 @@ def _profile_token(name: str) -> str:
 def _fresh_profile_token(db: Session, name: str) -> str:
     for _ in range(5):
         token = _profile_token(name)
-        taken = db.query(ProfileShare.id).filter(ProfileShare.token == token).first()
-        if taken is None:
-            return token
+        if _public_token_taken(db, token):
+            continue
+        return token
     raise RuntimeError("Could not allocate a profile link.")
+
+
+def _public_token_taken(db: Session, token: str) -> bool:
+    if db.query(ProfileShare.id).filter(ProfileShare.token == token).first():
+        return True
+    return db.query(CvShare.id).filter(CvShare.token == token).first() is not None
+
+
+def _cv_public_links(token: str) -> dict:
+    return {"raw_path": f"/cv/{token}", "design_path": f"/cv/{token}/design"}
+
+
+def _source_cv_document(cv: CV) -> dict:
+    profile = Profile.model_validate(cv.profile_json or {})
+    return CvDocument(
+        contact=profile.contact,
+        summary=profile.summary,
+        skills=profile.skills,
+        experience=profile.experience,
+        education=profile.education,
+        custom_sections=profile.custom_sections,
+    ).model_dump()
+
+
+def _ensure_cv_share(db: Session, cv: CV) -> CvShare:
+    if cv.public_share is not None:
+        return cv.public_share
+    contact = (cv.profile_json or {}).get("contact") or {}
+    share = CvShare(cv_id=cv.id, token=_fresh_profile_token(db, contact.get("name") or cv.label))
+    cv.public_share = share
+    db.add(share)
+    db.commit()
+    db.refresh(cv)
+    return share
+
+
+def _cv_share_by_token(db: Session, token: str) -> CvShare:
+    share = db.query(CvShare).filter(CvShare.token == token).one_or_none()
+    if share is None:
+        raise HTTPException(status_code=404, detail="That CV link was not found.")
+    return share
+
+
+def _sync_cv_design(db: Session, cv_id: int, design: ResumeDesign) -> None:
+    share = db.query(CvShare).filter(CvShare.cv_id == cv_id).one_or_none()
+    if share is not None:
+        share.design_json = design.model_dump()
+
+
+def _design_query_overrides(params) -> dict:
+    overrides: dict = {}
+    for key in ("template", "accent", "palette", "font", "photo_size", "photo_shape", "text_size", "spacing"):
+        value = params.get(key)
+        if value:
+            overrides[key] = value
+    if "show_photo" in params:
+        overrides["show_photo"] = str(params.get("show_photo", "")).lower() in ("1", "true", "yes")
+    sections = params.get("sections")
+    if sections:
+        overrides["sections"] = [part.strip() for part in str(sections).split(",") if part.strip()]
+    return overrides
+
+
+def _design_for_public(share: CvShare, params) -> ResumeDesign:
+    merged = {**(share.design_json or {}), **_design_query_overrides(params)}
+    try:
+        return ResumeDesign.model_validate(merged)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail="Those design settings are not valid.") from exc
 
 
 def _pdf_filename(role_title: str) -> str:

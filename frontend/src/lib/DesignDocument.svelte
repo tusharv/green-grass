@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  let { html = '', title = 'CV design preview', logosUrl = '', editable = false, onedit = () => {}, onselect = () => {}, onfocuschange = () => {} } = $props();
+  let { html = '', title = 'CV design preview', logosUrl = '', logoQuery = '', editable = false, onedit = () => {}, onselect = () => {}, onfocuschange = () => {} } = $props();
   let generation = $state(0);
   let bodyObserver;
   let frame;
@@ -22,7 +22,9 @@
     if (!doc || !logosUrl) return;
     for (const badge of doc.querySelectorAll('[data-company-index]')) {
       if (badge.dataset.logoCustom === 'true') continue;
-      fetch(`${logosUrl}/${badge.dataset.companyIndex}?employer=${encodeURIComponent(badge.dataset.companyName || '')}`, {signal:controller.signal,credentials:'same-origin'})
+      const logoParams = new URLSearchParams(logoQuery || '');
+      logoParams.set('employer', badge.dataset.companyName || '');
+      fetch(`${logosUrl}/${badge.dataset.companyIndex}?${logoParams.toString()}`, {signal:controller.signal,credentials:'same-origin'})
         .then(response => response.ok ? response.json() : null)
         .then(logo => {
           if (!logo?.url || controller.signal.aborted || frame?.contentDocument !== doc) return;
